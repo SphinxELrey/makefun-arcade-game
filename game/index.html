@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starfall Harvest — an arcade game</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: #0a081e;
+    min-height: 100%;
+  }
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    font-family: "Trebuchet MS", Verdana, sans-serif;
+  }
+  #wrap {
+    text-align: center;
+    padding: 12px;
+  }
+  canvas {
+    display: block;
+    width: min(1280px, 96vw);
+    height: auto;
+    border-radius: 10px;
+    box-shadow: 0 0 60px rgba(122, 92, 255, 0.35);
+    background: #0d1030;
+    cursor: pointer;
+  }
+  #hint {
+    color: #8f88c4;
+    font-size: 14px;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="game" width="1280" height="720"></canvas>
+    <div id="hint">Starfall Harvest — catch the falling stars, dodge the meteors. Arrow keys or mouse to move.</div>
+  </div>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
