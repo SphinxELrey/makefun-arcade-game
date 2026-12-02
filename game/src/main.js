@@ -1,6 +1,6 @@
 // Starfall Harvest — the entry point: wires world, renderer, input and sound, and runs the frame loop.
 import { VIEW } from './config.js';
-import { createWorld, startRun, updateWorld, playerSpeed, meteorChanceFor, spawnIntervalFor } from './world.js';
+import { createWorld, startRun, updateWorld, playerSpeed, meteorChanceFor, spawnIntervalFor, spawnFall, missedCount } from './world.js';
 import { render } from './render.js';
 import { createInput } from './input.js';
 import { createSound } from './sound.js';
@@ -97,6 +97,9 @@ function playEventSounds() {
     else if (e.type === 'graze') sound.graze();
     else if (e.type === 'flawless') sound.flawless();
     else if (e.type === 'shower') sound.shower();
+    else if (e.type === 'golden') sound.golden();
+    else if (e.type === 'shield') sound.shield();
+    else if (e.type === 'shieldBlock') sound.shield();
     else if (e.type === 'constellation') sound.constellation();
     else if (e.type === 'hit') sound.hit();
     else if (e.type === 'heart') sound.heart();
@@ -162,7 +165,7 @@ function frame(now) {
 
 // A handle for play-tests and debugging: ?debug exposes the live state.
 if (new URLSearchParams(window.location.search).has('debug')) {
-  window.__starfall = { world, startRun, playerSpeed, meteorChanceFor, spawnIntervalFor };
+  window.__starfall = { world, startRun, playerSpeed, meteorChanceFor, spawnIntervalFor, spawnFall, missedCount };
 }
 
 requestAnimationFrame(frame);
