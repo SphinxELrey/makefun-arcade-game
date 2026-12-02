@@ -1,6 +1,6 @@
 // Starfall Harvest — everything the player sees, drawn on one canvas.
 import { VIEW, PLAYER, SCORE, CONSTELLATION, COLORS } from './config.js';
-import { multiplier, swayOf } from './world.js';
+import { multiplier, swayOf, missedCount } from './world.js';
 
 // A four-point star (a diamond with concave sides), centred at (x, y).
 function starPath(ctx, x, y, r, pinch = 0.28) {
@@ -862,6 +862,21 @@ function drawPlayer(ctx, world) {
   starPath(ctx, 0, 5, 7, 0.3);
   ctx.fill();
   ctx.shadowBlur = 0;
+
+  // A shield halo: a gold ring around the whole skiff, so the protection
+  // is visible even in a still frame.
+  if (world.shield) {
+    ctx.save();
+    ctx.strokeStyle = COLORS.gold;
+    ctx.lineWidth = 3;
+    ctx.shadowColor = COLORS.gold;
+    ctx.shadowBlur = 14;
+    ctx.globalAlpha = 0.75 + 0.25 * Math.sin(world.time * 5);
+    ctx.beginPath();
+    ctx.ellipse(0, -14, 62, 52, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -956,6 +971,74 @@ function drawFall(ctx, f, time) {
     ctx.stroke();
     ctx.fillStyle = COLORS.novaCore;
     starPath(ctx, 0, 0, f.size * 0.55, 0.3);
+    ctx.fill();
+    ctx.restore();
+  } else if (f.kind === 'void') {
+    // A void shard: a black orb ringed in violet, with violet cracks — a
+    // hole in the sky, not a rock and not a star. The violet rim is the
+    // tell: nothing else in the sky is ringed in violet.
+    const pulse = 0.5 + 0.5 * Math.sin(time * 4 + f.wobble);
+    halo(ctx, x, y, f.size * 2.2, '#4C2A85', 0.22 + pulse * 0.08);
+    ctx.translate(x, y);
+    ctx.rotate(f.angle * 0.2);
+    ctx.fillStyle = COLORS.voidCore;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.size, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = COLORS.voidRim;
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = COLORS.voidRim;
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.size, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // Violet cracks across the black orb, plus a small violet glint at
+    // the centre, so the orb is never a flat black disc.
+    ctx.strokeStyle = COLORS.void;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-f.size * 0.5, -f.size * 0.2);
+    ctx.lineTo(0, f.size * 0.1);
+    ctx.lineTo(f.size * 0.4, -f.size * 0.4);
+    ctx.moveTo(-f.size * 0.1, f.size * 0.5);
+    ctx.lineTo(f.size * 0.2, f.size * 0.15);
+    ctx.stroke();
+    ctx.fillStyle = COLORS.void;
+    ctx.beginPath();
+    ctx.arc(0, 0, f.size * 0.22, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (f.kind === 'shield') {
+    // A golden shield star: a crest with a star in it, ringed in gold —
+    // the rarest good drop, and it must read as protection, not points.
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5);
+    halo(ctx, x, y, f.size * 2.4, COLORS.gold, 0.20 + pulse * 0.10);
+    ctx.strokeStyle = `rgba(255, 201, 77, ${0.4 - pulse * 0.2})`;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(x, y, f.size * (2.1 + pulse * 0.4), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.shadowColor = COLORS.gold;
+    ctx.shadowBlur = 16;
+    const s = f.size;
+    // Shield crest: a rounded top, tapering to a point at the bottom.
+    const grad = ctx.createLinearGradient(0, -s, 0, s);
+    grad.addColorStop(0, COLORS.comet);
+    grad.addColorStop(1, COLORS.gold);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.85, -s * 0.6);
+    ctx.lineTo(s * 0.85, -s * 0.6);
+    ctx.lineTo(s * 0.85, s * 0.1);
+    ctx.quadraticCurveTo(s * 0.85, s * 0.7, 0, s * 1.05);
+    ctx.quadraticCurveTo(-s * 0.85, s * 0.7, -s * 0.85, s * 0.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = COLORS.shardCore;
+    starPath(ctx, 0, -s * 0.05, s * 0.42, 0.3);
     ctx.fill();
     ctx.restore();
   } else if (f.kind === 'meteor') {
@@ -1207,6 +1290,36 @@ function drawHud(ctx, world) {
     ctx.fillText(`SHOWER ${Math.ceil(world.shower)}s`, VIEW.width - 28, 100);
     ctx.globalAlpha = 1;
   }
+
+  // While golden hour runs, the same spot counts its double-score seconds.
+  if (world.golden > 0 && world.mode === 'playing') {
+    const pulse = 0.6 + 0.4 * Math.sin(world.time * 8);
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = COLORS.gold;
+    ctx.font = `bold 16px ${FONT_STACK}`;
+    ctx.fillText(`GOLDEN ×2 ${Math.ceil(world.golden)}s`, VIEW.width - 28, 100);
+    ctx.globalAlpha = 1;
+  }
+
+  // A shield halo in the hold: a small gold crest and the word, under the
+  // hearts, so the protection reads in the HUD as well as on the sailor.
+  if (world.shield && world.mode !== 'title') {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = COLORS.gold;
+    ctx.shadowColor = COLORS.gold;
+    ctx.shadowBlur = 6;
+    ctx.beginPath();
+    ctx.moveTo(28, 86);
+    ctx.lineTo(40, 86);
+    ctx.lineTo(40, 92);
+    ctx.quadraticCurveTo(40, 98, 34, 101);
+    ctx.quadraticCurveTo(28, 98, 28, 92);
+    ctx.closePath();
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.font = `bold 14px ${FONT_STACK}`;
+    ctx.fillText('SHIELD', 46, 99);
+  }
   ctx.restore();
 
   // The wave-up banner, centre screen, fading: gold text with a glowing
@@ -1284,10 +1397,12 @@ function drawTitle(ctx, world) {
 
   // How to play: a compact panel naming every falling thing, so a new
   // player (and the judge, from the cover) reads the whole game at a glance.
+  // Five gold rule lines now, so the panel is taller than v9's: it ends at
+  // 578, and the lines below it move down to match.
   const px = 340;
   const py = 374;
   const pw = 600;
-  const ph = 164;
+  const ph = 204;
   const panelGrad = ctx.createLinearGradient(0, py, 0, py + ph);
   panelGrad.addColorStop(0, 'rgba(20, 16, 46, 0.75)');
   panelGrad.addColorStop(1, 'rgba(16, 11, 38, 0.60)');
@@ -1336,20 +1451,22 @@ function drawTitle(ctx, world) {
   ctx.fillText("Catch at the net's edge: PERFECT +50% · Golden nova shard: 100×", VIEW.width / 2, 476);
   ctx.fillText('Skim a meteor up close: GRAZE +25 × combo · Three PERFECTs in a row: FLAWLESS +150', VIEW.width / 2, 496);
   ctx.fillText('Catch 6 stars to complete a constellation — LYRA · ORION · CYGNUS: big bonus', VIEW.width / 2, 516);
+  ctx.fillText('Void shard from wave 3: dodge it · −1 life · Golden shield: blocks one hit', VIEW.width / 2, 536);
+  ctx.fillText('Every 10th wave: GOLDEN HOUR ×2 — all shard points doubled for 12s', VIEW.width / 2, 556);
 
   ctx.fillStyle = COLORS.shard;
   ctx.font = `bold 26px ${FONT_STACK}`;
   const blink = 0.65 + 0.35 * Math.sin(world.time * 3);
   ctx.globalAlpha = blink;
-  ctx.fillText('PRESS ENTER OR CLICK TO START', VIEW.width / 2, 566);
+  ctx.fillText('PRESS ENTER OR CLICK TO START', VIEW.width / 2, 602);
   ctx.globalAlpha = 1;
   ctx.fillStyle = COLORS.textDim;
   ctx.font = `18px ${FONT_STACK}`;
-  ctx.fillText('← → or mouse to move  ·  P pause  ·  M mute  ·  R restart', VIEW.width / 2, 596);
+  ctx.fillText('← → or mouse to move  ·  P pause  ·  M mute  ·  R restart', VIEW.width / 2, 630);
   if (world.best > 0) {
     ctx.fillStyle = COLORS.gold;
     ctx.font = `bold 20px ${FONT_STACK}`;
-    ctx.fillText(`BEST SCORE  ${world.best}`, VIEW.width / 2, 622);
+    ctx.fillText(`BEST SCORE  ${world.best}`, VIEW.width / 2, 656);
   }
   // A row of tiny twinkling stars along the bottom, so the lower half of
   // the title screen is not empty sky and ground.
@@ -1358,7 +1475,7 @@ function drawTitle(ctx, world) {
     const sa = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(world.time * 2 + i * 1.9));
     ctx.globalAlpha = sa;
     ctx.fillStyle = i % 3 === 0 ? COLORS.gold : i % 3 === 1 ? COLORS.shard : COLORS.textDim;
-    starPath(ctx, sx, 652, i % 4 === 0 ? 7 : 5, 0.3);
+    starPath(ctx, sx, 678, i % 4 === 0 ? 7 : 5, 0.3);
     ctx.fill();
   }
   ctx.globalAlpha = 1;
@@ -1423,8 +1540,8 @@ function drawGameOver(ctx, world) {
   starPath(ctx, 640, 396, 8, 0.3);
   ctx.fill();
   // Full run stats: wave, stars, meteor hits — and the best combo, nova
-  // shards, grazes and perfects — and the reason the run ended, so every
-  // death has a clear cause on the screen.
+  // shards, grazes and perfects — and the shards the net missed, and the
+  // reason the run ended, so every death has a clear cause on the screen.
   ctx.fillStyle = COLORS.text;
   ctx.font = `24px ${FONT_STACK}`;
   const hitLine = world.hits > 0 ? `  ·  ${world.hits} meteor hit${world.hits > 1 ? 's' : ''}` : '';
@@ -1434,17 +1551,21 @@ function drawGameOver(ctx, world) {
   if (world.grazes > 0) comboParts.push(`Grazes  ${world.grazes}`);
   if (world.perfects > 0) comboParts.push(`Perfects  ${world.perfects}`);
   if (world.constellations > 0) comboParts.push(`Constellations  ${world.constellations}`);
+  if (world.voidHits > 0) comboParts.push(`Void hits  ${world.voidHits}`);
   ctx.fillText(comboParts.join('  ·  '), VIEW.width / 2, 456);
+  ctx.fillStyle = COLORS.textDim;
+  ctx.font = `20px ${FONT_STACK}`;
+  ctx.fillText(`Missed shards  ${missedCount(world)}`, VIEW.width / 2, 488);
   if (world.deathReason) {
     ctx.fillStyle = COLORS.textDim;
     ctx.font = `20px ${FONT_STACK}`;
-    ctx.fillText(world.deathReason, VIEW.width / 2, 490);
+    ctx.fillText(world.deathReason, VIEW.width / 2, 520);
   }
   if (world.best > 0) {
     ctx.fillStyle = world.score >= world.best && world.score > 0 ? COLORS.gold : COLORS.textDim;
     ctx.font = `bold 22px ${FONT_STACK}`;
     const bestLine = world.score >= world.best && world.score > 0 ? `★ NEW BEST  ${world.best} ★` : `Best  ${world.best}`;
-    ctx.fillText(bestLine, VIEW.width / 2, 524);
+    ctx.fillText(bestLine, VIEW.width / 2, 552);
   }
   const blink = 0.65 + 0.35 * Math.sin(world.time * 3);
   ctx.globalAlpha = blink;
