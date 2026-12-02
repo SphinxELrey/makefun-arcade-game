@@ -79,6 +79,10 @@ export function stageShot(world, name, seed) {
   world.comboGrace = 0;
   world.bestCombo = 0;
   world.novas = 0;
+  world.constellations = 0;
+  world.constellation = { index: 0, got: 0, points: [] };
+  world.constellationLines = null;
+  world.shower = 0;
   world.deathReason = null;
   world.hitStop = 0;
   world.player.vx = 0;
@@ -107,19 +111,23 @@ export function stageShot(world, name, seed) {
 
   if (name === 'play') {
     world.mode = 'playing';
-    world.score = 1250;
+    world.score = 2100;
     world.best = 2480;
     world.lives = 3;
     world.combo = 12;
-    world.catches = 47;
-    world.wave = 3;
+    world.catches = 85;
+    world.wave = 5;
     world.player.x = 620;
     world.player.tilt = 0.16;
     world.grazes = 1;
     world.perfects = 4;
+    // Wave 5 is a shower wave: the storm is running, with its banner and
+    // countdown tag, and the constellation is four nodes in (LYRA).
+    world.shower = 6.0;
+    world.constellation = { index: 0, got: 4, points: [] };
     // The busiest moment: a dozen falls at once — shards, two meteors with
     // their pulsing ground markers, a comet and a heart — plus two catches
-    // landing in the net at the same time, a wave banner, and a streak.
+    // landing in the net at the same time, a shower banner, and a streak.
     // The second catch is at the net's very edge: a PERFECT catch, +45.
     // A third meteor threads past the sailor at 80px: a GRAZE, +25.
     sprinkle(rng, world, ['shard', 'shard', 'shard', 'shard', 'meteor'], 12, 90, 480);
@@ -134,7 +142,7 @@ export function stageShot(world, name, seed) {
     world.falls.push(makeFall(rng, 'meteor', 540, 540));
     scatterBurst(world, 540, 560, '#FFC94D', 10, 160);
     world.popups.push({ x: 470, y: 495, text: 'GRAZE +25', color: '#FFC94D', life: 0.9, maxLife: 1.1 });
-    world.banner = { text: 'WAVE 3', life: 1.2, maxLife: 1.6 };
+    world.banner = { text: 'METEOR SHOWER!', life: 1.8, maxLife: 2.2 };
     world.shooters.push(makeShooter(300, 70, 420, 220));
     return true;
   }
@@ -149,6 +157,18 @@ export function stageShot(world, name, seed) {
     world.wave = 4;
     world.player.x = 640;
     world.player.tilt = -0.08;
+    // One constellation is already complete (LYRA): its lines hang across
+    // the sky, and the next one (ORION) is two nodes in.
+    world.constellations = 1;
+    world.constellation = { index: 1, got: 2, points: [] };
+    world.constellationLines = {
+      points: [
+        { x: 300, y: 560 }, { x: 450, y: 516 }, { x: 600, y: 556 },
+        { x: 750, y: 512 }, { x: 900, y: 552 }, { x: 1050, y: 518 },
+      ],
+      life: 3.0,
+      maxLife: 4,
+    };
     // The comet payoff: the golden comet caught at the net in a burst of
     // gold, a second comet crossing high above, a rare nova shard zigzagging
     // in from the upper left, shards and a meteor around it, and a streak.
@@ -164,6 +184,8 @@ export function stageShot(world, name, seed) {
     world.popups.push({ x: 648, y: 470, text: '+250', color: '#FFF3C4', life: 1.0, maxLife: 1.1 });
     // The comet was the third perfect edge catch in a row: FLAWLESS, +150.
     world.popups.push({ x: 520, y: 420, text: 'FLAWLESS +150', color: '#FFC94D', life: 1.0, maxLife: 1.1 });
+    // And the catch before it completed the LYRA constellation: +750.
+    world.popups.push({ x: 900, y: 400, text: '★ LYRA COMPLETE +750', color: '#FFC94D', life: 1.0, maxLife: 1.1 });
     world.shooters.push(makeShooter(150, 120, 420, 240));
     return true;
   }
@@ -179,6 +201,7 @@ export function stageShot(world, name, seed) {
     world.grazes = 6;
     world.perfects = 9;
     world.flawless = 1;
+    world.constellations = 2;
     world.hits = 3;
     world.deathReason = 'taken down by a meteor at wave 5';
     world.catches = 86;
