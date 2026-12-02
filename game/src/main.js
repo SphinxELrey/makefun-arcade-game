@@ -1,12 +1,6 @@
-// Starfall Harvest — the entry point.
-// Wires the world, the renderer, the input and the sound together, runs the
-// frame loop, and turns the world's events into sounds. It also handles the
-// screens: title -> playing -> paused / game over -> playing again.
-// With ?shot=... in the URL it stages a frozen screenshot scene instead
-// (see shots.js) and reports readiness through window.__shotReady.
-
+// Starfall Harvest — the entry point: wires world, renderer, input and sound, and runs the frame loop.
 import { VIEW } from './config.js';
-import { createWorld, startRun, updateWorld } from './world.js';
+import { createWorld, startRun, updateWorld, playerSpeed } from './world.js';
 import { render } from './render.js';
 import { createInput } from './input.js';
 import { createSound } from './sound.js';
@@ -20,6 +14,35 @@ canvas.height = VIEW.height;
 const world = createWorld();
 const input = createInput(canvas);
 const sound = createSound();
+
+// The on-screen pause button: a real DOM button, so touch taps work where
+// the P key does not reach. It only shows while playing or paused, and never
+// in a staged screenshot.
+const pauseBtn = document.getElementById('pauseBtn');
+let pauseBtnVisible = null;
+let pauseBtnGlyph = null;
+function togglePause() {
+  if (world.mode === 'playing') world.mode = 'paused';
+  else if (world.mode === 'paused') world.mode = 'playing';
+}
+if (pauseBtn) {
+  pauseBtn.addEventListener('click', (event) => {
+    event.stopPropagation();
+    sound.unlock();
+    sound.click();
+    togglePause();
+  });
+}
+function syncPauseBtn(shotStaged) {
+  if (!pauseBtn) return;
+  const show = !shotStaged && (world.mode === 'playing' || world.mode === 'paused');
+  const glyph = world.mode === 'paused' ? '▶' : '❚❚';
+  if (show === pauseBtnVisible && glyph === pauseBtnGlyph) return;
+  pauseBtnVisible = show;
+  pauseBtnGlyph = glyph;
+  pauseBtn.style.display = show ? 'block' : 'none';
+  pauseBtn.textContent = glyph;
+}
 
 // The best score survives between visits on this machine.
 try {
@@ -64,8 +87,13 @@ function driftAmbient(dt) {
 
 function playEventSounds() {
   for (const e of world.events) {
-    if (e.type === 'catch') sound.catch(e.combo);
-    else if (e.type === 'comet') sound.comet();
+    if (e.type === 'catch') {
+      if (e.perfect) sound.perfect();
+      else sound.catch(e.combo);
+    } else if (e.type === 'comet') {
+      if (e.perfect) sound.perfect();
+      else sound.comet();
+    } else if (e.type === 'nova') sound.nova();
     else if (e.type === 'hit') sound.hit();
     else if (e.type === 'heart') sound.heart();
     else if (e.type === 'wave') sound.waveUp();
@@ -98,8 +126,7 @@ function handleKeys() {
     }
   }
   if (input.wasPressed('KeyP')) {
-    if (world.mode === 'playing') world.mode = 'paused';
-    else if (world.mode === 'paused') world.mode = 'playing';
+    togglePause();
   }
   if (input.wasPressed('KeyM')) {
     sound.toggleMute();
@@ -114,6 +141,7 @@ function frame(now) {
   last = now;
 
   handleKeys();
+  syncPauseBtn(shotStaged);
   if (world.mode === 'title' && !shotStaged) driftAmbient(dt);
   updateWorld(world, input, dt);
   playEventSounds();
@@ -130,7 +158,7 @@ function frame(now) {
 
 // A handle for play-tests and debugging: ?debug exposes the live state.
 if (new URLSearchParams(window.location.search).has('debug')) {
-  window.__starfall = { world, startRun };
+  window.__starfall = { world, startRun, playerSpeed };
 }
 
 requestAnimationFrame(frame);

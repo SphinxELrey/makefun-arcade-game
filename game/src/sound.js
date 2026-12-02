@@ -1,8 +1,4 @@
-// Starfall Harvest — all sound is synthesized with WebAudio.
-// No audio files are shipped; every effect is a few oscillators and a noise
-// buffer built at runtime. The context starts lazily on the first user
-// gesture (browsers block audio before that), and M toggles mute.
-
+// Starfall Harvest — all sound is synthesized with WebAudio: no audio files are shipped.
 import { SOUND } from './config.js';
 
 export function createSound() {
@@ -121,6 +117,20 @@ export function createSound() {
       tone(880, 0.14, 'sine', 0.5);
       tone(1318, 0.22, 'sine', 0.45, 0.07);
       tone(1760, 0.18, 'triangle', 0.15, 0.07);
+    },
+    // A perfect edge catch: a crisp high ping, one octave above a catch.
+    perfect() {
+      if (!ensure()) return;
+      tone(1568, 0.1, 'sine', 0.5);
+      tone(2093, 0.18, 'sine', 0.4, 0.06);
+    },
+    // A nova shard: a sparkling four-note climb.
+    nova() {
+      if (!ensure()) return;
+      tone(1046.5, 0.12, 'sine', 0.5);
+      tone(1318.5, 0.12, 'sine', 0.5, 0.07);
+      tone(1568, 0.12, 'sine', 0.5, 0.14);
+      tone(2093, 0.26, 'sine', 0.5, 0.21);
     },
     // A meteor hit: a low thud plus a short noise burst.
     hit() {

@@ -1,7 +1,4 @@
-// Starfall Harvest — a tiny seeded random number generator.
-// The game uses this everywhere it needs chance (spawns, starfield, particles)
-// so a screenshot scene can be replayed exactly by fixing the seed.
-
+// Starfall Harvest — a tiny seeded random number generator: one seed replays any scene exactly.
 export function makeRng(seed) {
   let a = seed >>> 0;
   return function next() {
@@ -21,14 +18,4 @@ export function range(rng, min, max) {
 // A whole number in [min, max] inclusive.
 export function int(rng, min, max) {
   return min + Math.floor(rng() * (max - min + 1));
-}
-
-// Pick one element of an array.
-export function pick(rng, list) {
-  return list[Math.floor(rng() * list.length)];
-}
-
-// True with the given probability (0..1).
-export function chance(rng, p) {
-  return rng() < p;
 }

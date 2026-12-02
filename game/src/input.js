@@ -1,8 +1,4 @@
-// Starfall Harvest — keyboard and mouse input.
-// The game reads this every frame; it never talks to the DOM event system
-// directly. Mouse movement steers the sailor, arrow keys (or A/D) do the same,
-// and the action keys are edge-triggered (they fire once per press).
-
+// Starfall Harvest — keyboard and mouse input: reads gestures, never touches game state.
 export function createInput(canvas) {
   const held = new Set();
   const pressed = new Set();

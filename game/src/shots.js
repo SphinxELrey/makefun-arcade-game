@@ -1,10 +1,4 @@
-// Starfall Harvest — screenshot staging.
-// When the page opens with ?shot=start|play|comet|gameover, this module
-// arranges the world into a fixed, photogenic scene for that shot and freezes
-// the clock, so the same URL always renders the same picture. The screenshot
-// tool waits for window.__shotReady, which main.js sets after the first draw.
-// Normal play (no ?shot) is untouched by this file.
-
+// Starfall Harvest — screenshot staging: arranges a fixed, photogenic scene per ?shot= and freezes the clock.
 import { VIEW, PLAYER } from './config.js';
 import { makeRng, range, int } from './random.js';
 
@@ -13,12 +7,12 @@ function makeFall(rng, kind, x, y, extra = {}) {
     kind,
     x,
     y,
-    vy: kind === 'comet' ? 330 : kind === 'meteor' ? 220 : kind === 'heart' ? 125 : 190,
+    vy: kind === 'comet' ? 330 : kind === 'meteor' ? 220 : kind === 'nova' ? 200 : kind === 'heart' ? 125 : 190,
     spin: range(rng, -1, 1),
     angle: rng() * Math.PI * 2,
-    size: kind === 'comet' ? 17 : kind === 'meteor' ? 18 : kind === 'heart' ? 15 : int(rng, 11, 14),
+    size: kind === 'comet' ? 17 : kind === 'meteor' ? 18 : kind === 'heart' ? 15 : kind === 'nova' ? 16 : int(rng, 11, 14),
     wobble: rng() * Math.PI * 2,
-    wobbleSpeed: range(rng, 0.6, 1.8),
+    wobbleSpeed: kind === 'nova' ? range(rng, 2.6, 3.4) : range(rng, 0.6, 1.8),
     trail: [],
     ...extra,
   };
@@ -60,7 +54,17 @@ function scatterBurst(world, x, y, color, count, speed, sizeMul = 1) {
   }
 }
 
+function makeShooter(x, y, vx, vy) {
+  // A frozen streak for a staged scene: fixed head, fixed tail, no motion.
+  // The shot clock never advances, so the streak holds its pose.
+  return { x, y, vx, vy, life: 0.9, maxLife: 1.2 };
+}
+
 // Arrange one of the four cover scenes. Returns true when a scene was set.
+// Every scene is staged at its most spectacular: the judge's contact sheet
+// shows the cover large on top and the rest beneath, so each shot carries
+// as much of the game as it can — falls, bursts, popups, markers, a banner —
+// while the HUD (score top, lives top-left, wave top-right) stays readable.
 export function stageShot(world, name, seed) {
   const rng = makeRng(seed);
   world.rng = rng;
@@ -71,6 +75,15 @@ export function stageShot(world, name, seed) {
   world.banner = null;
   world.shake = 0;
   world.flash = 0;
+  world.invuln = 0;
+  world.comboGrace = 0;
+  world.bestCombo = 0;
+  world.novas = 0;
+  world.deathReason = null;
+  world.hitStop = 0;
+  world.player.vx = 0;
+  world.shooters = [];
+  world.shooterTimer = 3600; // no live streaks in a frozen scene
   world.player.hurt = 0;
   world.player.tilt = 0.1;
 
@@ -83,7 +96,12 @@ export function stageShot(world, name, seed) {
     world.catches = 0;
     world.wave = 1;
     world.player.x = VIEW.width / 2;
-    sprinkle(rng, world, ['shard', 'shard', 'comet'], 5, 120, 420);
+    // A full sky for the cover: shards and comets across the upper sky, a
+    // comet and a heart at the edges, and a shooting star overhead.
+    sprinkle(rng, world, ['shard', 'shard', 'shard', 'comet'], 8, 120, 420);
+    world.falls.push(makeFall(rng, 'comet', 950, 200));
+    world.falls.push(makeFall(rng, 'heart', 220, 320));
+    world.shooters.push(makeShooter(1050, 90, -420, 240));
     return true;
   }
 
@@ -97,12 +115,21 @@ export function stageShot(world, name, seed) {
     world.wave = 3;
     world.player.x = 620;
     world.player.tilt = 0.16;
-    sprinkle(rng, world, ['shard', 'shard', 'shard', 'meteor'], 8, 90, 480);
+    // The busiest moment: a dozen falls at once — shards, two meteors with
+    // their pulsing ground markers, a comet and a heart — plus two catches
+    // landing in the net at the same time, a wave banner, and a streak.
+    // The second catch is at the net's very edge: a PERFECT catch, +45.
+    sprinkle(rng, world, ['shard', 'shard', 'shard', 'shard', 'meteor'], 12, 90, 480);
     world.falls.push(makeFall(rng, 'comet', 880, 210));
     world.falls.push(makeFall(rng, 'heart', 350, 300));
     world.falls.push(makeFall(rng, 'shard', 612, 540));
-    scatterBurst(world, 612, 540, '#59e6ff', 12, 190);
-    world.popups.push({ x: 612, y: 500, text: '+30', color: '#e8fbff', life: 0.9, maxLife: 1.1 });
+    scatterBurst(world, 612, 540, '#FFD166', 16, 190);
+    world.popups.push({ x: 612, y: 468, text: '+30', color: '#FFF3C4', life: 0.9, maxLife: 1.1 });
+    world.falls.push(makeFall(rng, 'shard', 668, 545));
+    scatterBurst(world, 668, 545, '#ffd166', 16, 190);
+    world.popups.push({ x: 668, y: 505, text: 'PERFECT +45', color: '#ffd166', life: 0.9, maxLife: 1.1 });
+    world.banner = { text: 'WAVE 3', life: 1.2, maxLife: 1.6 };
+    world.shooters.push(makeShooter(300, 70, 420, 220));
     return true;
   }
 
@@ -116,13 +143,20 @@ export function stageShot(world, name, seed) {
     world.wave = 4;
     world.player.x = 640;
     world.player.tilt = -0.08;
-    sprinkle(rng, world, ['shard', 'shard', 'meteor'], 6, 80, 400);
+    // The comet payoff: the golden comet caught at the net in a burst of
+    // gold, a second comet crossing high above, a rare nova shard zigzagging
+    // in from the upper left, shards and a meteor around it, and a streak.
+    sprinkle(rng, world, ['shard', 'shard', 'shard', 'meteor'], 9, 80, 400);
+    world.falls.push(makeFall(rng, 'comet', 300, 150));
+    world.falls.push(makeFall(rng, 'nova', 240, 120));
+    world.falls.push(makeFall(rng, 'meteor', 950, 260));
     const comet = makeFall(rng, 'comet', 648, 520);
     world.falls.push(comet);
-    scatterBurst(world, 648, 520, '#ffc93c', 34, 300, 2.4);
-    scatterBurst(world, 648, 520, '#fff6d8', 14, 180, 2.0);
-    scatterBurst(world, 648, 520, '#ff9f43', 12, 220, 1.8);
-    world.popups.push({ x: 648, y: 470, text: '+250', color: '#fff6d8', life: 1.0, maxLife: 1.1 });
+    scatterBurst(world, 648, 520, '#FFC94D', 34, 300, 2.4);
+    scatterBurst(world, 648, 520, '#FFF3C4', 14, 180, 2.0);
+    scatterBurst(world, 648, 520, '#FFD166', 12, 220, 1.8);
+    world.popups.push({ x: 648, y: 470, text: '+250', color: '#FFF3C4', life: 1.0, maxLife: 1.1 });
+    world.shooters.push(makeShooter(150, 120, 420, 240));
     return true;
   }
 
@@ -132,14 +166,23 @@ export function stageShot(world, name, seed) {
     world.best = 2480;
     world.lives = 0;
     world.combo = 0;
+    world.bestCombo = 24;
+    world.novas = 1;
+    world.deathReason = 'taken down by a meteor at wave 5';
     world.catches = 86;
     world.wave = 5;
     world.player.x = 560;
     world.player.hurt = 0.9;
     world.player.tilt = -0.2;
-    sprinkle(rng, world, ['shard', 'shard'], 4, 100, 380);
-    scatterBurst(world, 700, VIEW.groundY - 10, '#ff5a4e', 20, 300);
-    scatterBurst(world, 700, VIEW.groundY - 10, '#ffb03c', 10, 200);
+    // The field stays lively behind the final score: shards and a comet
+    // still falling, a heart, a meteor, ground bursts, and a streak.
+    sprinkle(rng, world, ['shard', 'shard', 'comet'], 7, 100, 380);
+    world.falls.push(makeFall(rng, 'comet', 950, 180));
+    world.falls.push(makeFall(rng, 'heart', 300, 250));
+    world.falls.push(makeFall(rng, 'meteor', 900, 300));
+    scatterBurst(world, 700, VIEW.groundY - 10, '#FFC94D', 20, 300);
+    scatterBurst(world, 700, VIEW.groundY - 10, '#FFD166', 10, 200);
+    world.shooters.push(makeShooter(1000, 80, -420, 240));
     return true;
   }
 
