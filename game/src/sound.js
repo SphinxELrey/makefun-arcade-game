@@ -152,6 +152,20 @@ export function createSound() {
       tone(164.81, 0.3, 'triangle', 0.5, 0.18);
       burst(0.3, 0.25, 1200);
     },
+    // Golden hour: a rising golden arpeggio — the sky is paying double.
+    golden() {
+      if (!ensure()) return;
+      tone(783.99, 0.12, 'triangle', 0.5);
+      tone(1046.5, 0.12, 'triangle', 0.5, 0.07);
+      tone(1318.5, 0.12, 'triangle', 0.5, 0.14);
+      tone(1568, 0.28, 'triangle', 0.5, 0.21);
+    },
+    // A shield star, or a shield blocking a hit: a bright protective chime.
+    shield() {
+      if (!ensure()) return;
+      tone(1046.5, 0.12, 'sine', 0.5);
+      tone(1568, 0.24, 'sine', 0.5, 0.09);
+    },
     // A constellation completes: a bright four-note climb, higher than
     // the nova so the payoff sounds like the biggest one.
     constellation() {
