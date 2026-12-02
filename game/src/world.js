@@ -1,5 +1,5 @@
 // Starfall Harvest — the game's state and update step: everything that changes over time.
-import { VIEW, PLAYER, FALL, SPAWN, SCORE, COLORS, SKY, FEEL } from './config.js';
+import { VIEW, PLAYER, FALL, SPAWN, SCORE, SHOWER, CONSTELLATION, COLORS, SKY, FEEL } from './config.js';
 import { makeRng, range, int } from './random.js';
 
 export function createWorld(seed = 20261201) {
@@ -19,6 +19,10 @@ export function createWorld(seed = 20261201) {
     perfectStreak: 0, // perfect catches in a row, for the FLAWLESS bonus
     flawless: 0, // FLAWLESS bonuses earned this run
     hits: 0, // meteors that landed on the sailor this run
+    constellations: 0, // constellations completed this run
+    constellation: { index: 0, got: 0, points: [] }, // the constellation being stitched now
+    constellationLines: null, // { points, life, maxLife } of the last completed constellation
+    shower: 0, // seconds left of a meteor shower; 0 means the sky is calm
     wave: 1,
     deathReason: null, // why the run ended, in plain words, for the game-over screen
     hitStop: 0, // seconds left of the freeze-frame after a meteor hit
@@ -80,6 +84,22 @@ export function playerSpeed(world) {
   return PLAYER.speed * (1 + bonus);
 }
 
+// The meteor chance right now: the base wave chance, boosted while a
+// meteor shower is running. Exported so probes can check it directly.
+export function meteorChanceFor(world) {
+  const base = Math.min(SPAWN.meteorChance + SPAWN.meteorPerWave * (world.wave - 1), SPAWN.meteorChanceMax);
+  return world.shower > 0
+    ? Math.min(base + SHOWER.meteorBonus, SHOWER.meteorChanceMax)
+    : base;
+}
+
+// The spawn interval right now: the base wave interval, much shorter while
+// a meteor shower is running. Exported so probes can check it directly.
+export function spawnIntervalFor(world) {
+  const base = Math.max(SPAWN.minInterval, SPAWN.baseInterval - SPAWN.intervalPerWave * (world.wave - 1));
+  return world.shower > 0 ? base * SHOWER.intervalFactor : base;
+}
+
 export function startRun(world) {
   world.mode = 'playing';
   world.score = 0;
@@ -93,6 +113,10 @@ export function startRun(world) {
   world.perfectStreak = 0;
   world.flawless = 0;
   world.hits = 0;
+  world.constellations = 0;
+  world.constellation = { index: 0, got: 0, points: [] };
+  world.constellationLines = null;
+  world.shower = 0;
   world.wave = 1;
   world.deathReason = null;
   world.hitStop = 0;
@@ -134,8 +158,9 @@ function spawnFall(world) {
   const rng = world.rng;
   const wave = world.wave;
   const roll = rng();
-  const meteorP = Math.min(SPAWN.meteorChance + SPAWN.meteorPerWave * (wave - 1), SPAWN.meteorChanceMax);
-  const speed = Math.pow(FALL.waveSpeed, wave - 1);
+  const meteorP = meteorChanceFor(world);
+  // During a shower everything falls faster, so the storm feels like one.
+  const speed = Math.pow(FALL.waveSpeed, wave - 1) * (world.shower > 0 ? SHOWER.speedFactor : 1);
   let kind = 'shard';
   if (roll < meteorP) kind = 'meteor';
   else if (roll < meteorP + SPAWN.cometChance) kind = 'comet';
@@ -181,6 +206,28 @@ function burst(world, x, y, color, count, speed, life = 0.6) {
 
 function popup(world, x, y, text, color) {
   world.popups.push({ x, y, text, color, life: 1.1, maxLife: 1.1 });
+}
+
+// Stitch one node into the constellation being built: a shard or comet
+// catch adds its position to the pattern. Completing the pattern pays a
+// big bonus, draws the lines across the sky, and starts the next one.
+// A miss never unthreads it — the constellation is a collection, not a
+// streak, so it only ever grows.
+function stitchConstellation(world, fall) {
+  const c = world.constellation;
+  const name = CONSTELLATION.names[c.index % CONSTELLATION.names.length];
+  c.points.push({ x: fall.x + Math.sin(fall.wobble) * swayOf(fall), y: fall.y });
+  c.got += 1;
+  if (c.got < CONSTELLATION.need) return;
+  const mult = multiplier(world);
+  const bonus = CONSTELLATION.bonus * mult;
+  world.score += bonus;
+  world.constellations += 1;
+  world.constellationLines = { points: c.points.slice(), life: 4, maxLife: 4 };
+  burst(world, fall.x, fall.y, COLORS.gold, 22, 280, 0.9);
+  popup(world, fall.x, fall.y - 44, `★ ${name} COMPLETE +${bonus}`, COLORS.gold);
+  world.events.push({ type: 'constellation', name, bonus });
+  world.constellation = { index: c.index + 1, got: 0, points: [] };
 }
 
 function catchFall(world, fall, index) {
@@ -240,10 +287,20 @@ function catchFall(world, fall, index) {
     popup(world, fall.x, fall.y - 14, '+1 LIFE', COLORS.heartCore);
     world.events.push({ type: 'heart' });
   }
+  // Shards and comets stitch the constellation; novas and hearts do not.
+  if (fall.kind === 'shard' || fall.kind === 'comet') stitchConstellation(world, fall);
   const nextWave = 1 + Math.floor(world.catches / SCORE.catchesPerWave);
   if (nextWave > world.wave) {
     world.wave = nextWave;
-    world.banner = { text: `WAVE ${world.wave}`, life: 1.6, maxLife: 1.6 };
+    if (world.wave % SHOWER.everyWaves === 0) {
+      // Every fifth wave the sky turns on the player: a meteor shower,
+      // denser and faster, announced by its own banner.
+      world.shower = SHOWER.durationSeconds;
+      world.banner = { text: 'METEOR SHOWER!', life: 2.2, maxLife: 2.2 };
+      world.events.push({ type: 'shower', wave: world.wave });
+    } else {
+      world.banner = { text: `WAVE ${world.wave}`, life: 1.6, maxLife: 1.6 };
+    }
     world.events.push({ type: 'wave', wave: world.wave });
   }
 }
@@ -312,6 +369,13 @@ export function updateWorld(world, input, dt) {
     if (p.life <= 0) world.popups.splice(i, 1);
   }
 
+  // A completed constellation's lines hang in the sky for a few seconds,
+  // then fade — they are a moment, not a permanent drawing.
+  if (world.constellationLines) {
+    world.constellationLines.life -= dt;
+    if (world.constellationLines.life <= 0) world.constellationLines = null;
+  }
+
   // Shooting stars drift across the sky on the title screen and in play.
   // In a staged screenshot dt is 0, so nothing spawns or moves there — the
   // scenes place their own streaks instead (see shots.js).
@@ -352,11 +416,19 @@ export function updateWorld(world, input, dt) {
   world.player.vx += (vx - world.player.vx) * Math.min(1, dt * 10);
   world.player.bob = Math.sin(world.time * 3.2) * 2;
 
+  // --- the meteor shower: while it runs the sky is denser and faster;
+  // when it ends, a short banner says so and the sky calms down. ---
+  if (world.shower > 0) {
+    world.shower -= dt;
+    if (world.shower <= 0) {
+      world.shower = 0;
+      world.banner = { text: 'SHOWER OVER', life: 1.2, maxLife: 1.2 };
+      world.events.push({ type: 'showerEnd' });
+    }
+  }
+
   // --- spawning ---
-  const interval = Math.max(
-    SPAWN.minInterval,
-    SPAWN.baseInterval - SPAWN.intervalPerWave * (world.wave - 1),
-  );
+  const interval = spawnIntervalFor(world);
   world.spawnTimer -= dt;
   if (world.spawnTimer <= 0) {
     spawnFall(world);
