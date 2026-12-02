@@ -7,10 +7,10 @@ function makeFall(rng, kind, x, y, extra = {}) {
     kind,
     x,
     y,
-    vy: kind === 'comet' ? 330 : kind === 'meteor' ? 220 : kind === 'nova' ? 200 : kind === 'heart' ? 125 : 190,
+    vy: kind === 'comet' ? 330 : kind === 'meteor' ? 220 : kind === 'nova' ? 200 : kind === 'void' ? 205 : kind === 'shield' ? 140 : kind === 'heart' ? 125 : 190,
     spin: range(rng, -1, 1),
     angle: rng() * Math.PI * 2,
-    size: kind === 'comet' ? 17 : kind === 'meteor' ? 18 : kind === 'heart' ? 15 : kind === 'nova' ? 16 : int(rng, 11, 14),
+    size: kind === 'comet' ? 17 : kind === 'meteor' ? 18 : kind === 'heart' ? 15 : kind === 'nova' ? 16 : kind === 'void' ? 16 : kind === 'shield' ? 16 : int(rng, 11, 14),
     wobble: rng() * Math.PI * 2,
     wobbleSpeed: kind === 'nova' ? range(rng, 2.6, 3.4) : range(rng, 0.6, 1.8),
     trail: [],
@@ -83,6 +83,11 @@ export function stageShot(world, name, seed) {
   world.constellation = { index: 0, got: 0, points: [] };
   world.constellationLines = null;
   world.shower = 0;
+  world.golden = 0;
+  world.shield = false;
+  world.spawned = 0;
+  world.shardCatches = 0;
+  world.voidHits = 0;
   world.deathReason = null;
   world.hitStop = 0;
   world.player.vx = 0;
@@ -100,12 +105,26 @@ export function stageShot(world, name, seed) {
     world.catches = 0;
     world.wave = 1;
     world.player.x = VIEW.width / 2;
-    // A full sky for the cover: shards and comets across the upper sky, a
-    // comet and a heart at the edges, and a shooting star overhead.
-    sprinkle(rng, world, ['shard', 'shard', 'shard', 'comet'], 8, 120, 420);
+    // A full sky for the cover: every kind of fall at once — shards, a
+    // comet, a heart, a nova, a void shard and a shield star — plus a
+    // completed constellation hanging across the sky and a shooting star
+    // overhead, so the cover shows the whole game in one frame.
+    sprinkle(rng, world, ['shard', 'shard', 'comet', 'nova', 'void', 'shield'], 12, 100, 420);
     world.falls.push(makeFall(rng, 'comet', 950, 200));
     world.falls.push(makeFall(rng, 'heart', 220, 320));
+    world.falls.push(makeFall(rng, 'void', 1080, 150));
+    world.falls.push(makeFall(rng, 'shield', 120, 180));
+    world.falls.push(makeFall(rng, 'nova', 820, 120));
+    world.constellationLines = {
+      points: [
+        { x: 220, y: 500 }, { x: 380, y: 460 }, { x: 540, y: 496 },
+        { x: 700, y: 456 }, { x: 860, y: 492 }, { x: 1020, y: 462 },
+      ],
+      life: 3.0,
+      maxLife: 4,
+    };
     world.shooters.push(makeShooter(1050, 90, -420, 240));
+    world.shooters.push(makeShooter(250, 60, 420, 220));
     return true;
   }
 
@@ -122,17 +141,26 @@ export function stageShot(world, name, seed) {
     world.grazes = 1;
     world.perfects = 4;
     // Wave 5 is a shower wave: the storm is running, with its banner and
-    // countdown tag, and the constellation is four nodes in (LYRA).
+    // countdown tag, and the constellation is four nodes in (LYRA). The
+    // sailor already holds a shield halo, and a void shard and a shield
+    // star are falling too — every new thing in the game is on screen.
     world.shower = 6.0;
+    world.shield = true;
     world.constellation = { index: 0, got: 4, points: [] };
     // The busiest moment: a dozen falls at once — shards, two meteors with
     // their pulsing ground markers, a comet and a heart — plus two catches
     // landing in the net at the same time, a shower banner, and a streak.
     // The second catch is at the net's very edge: a PERFECT catch, +45.
     // A third meteor threads past the sailor at 80px: a GRAZE, +25.
+    // A void shard falls at the right edge and a shield star drifts in
+    // from the left, so the new drops read in the play shot too.
     sprinkle(rng, world, ['shard', 'shard', 'shard', 'shard', 'meteor'], 12, 90, 480);
     world.falls.push(makeFall(rng, 'comet', 880, 210));
     world.falls.push(makeFall(rng, 'heart', 350, 300));
+    world.falls.push(makeFall(rng, 'void', 980, 180));
+    world.falls.push(makeFall(rng, 'shield', 300, 150));
+    world.falls.push(makeFall(rng, 'nova', 1120, 120));
+    world.falls.push(makeFall(rng, 'meteor', 1080, 320));
     world.falls.push(makeFall(rng, 'shard', 612, 540));
     scatterBurst(world, 612, 540, '#FFD166', 16, 190);
     world.popups.push({ x: 612, y: 468, text: '+30', color: '#FFF3C4', life: 0.9, maxLife: 1.1 });
@@ -154,9 +182,13 @@ export function stageShot(world, name, seed) {
     world.lives = 4;
     world.combo = 22;
     world.catches = 68;
-    world.wave = 4;
+    world.wave = 10;
     world.player.x = 640;
     world.player.tilt = -0.08;
+    // Wave 10 is a golden wave: golden hour is running with its banner and
+    // countdown tag, so the comet shot shows the double-score moment.
+    world.golden = 8.5;
+    world.banner = { text: 'GOLDEN HOUR ×2!', life: 1.8, maxLife: 2.2 };
     // One constellation is already complete (LYRA): its lines hang across
     // the sky, and the next one (ORION) is two nodes in.
     world.constellations = 1;
@@ -171,11 +203,14 @@ export function stageShot(world, name, seed) {
     };
     // The comet payoff: the golden comet caught at the net in a burst of
     // gold, a second comet crossing high above, a rare nova shard zigzagging
-    // in from the upper left, shards and a meteor around it, and a streak.
-    sprinkle(rng, world, ['shard', 'shard', 'shard', 'meteor'], 9, 80, 400);
+    // in from the upper left, shards and a meteor around it, a void shard
+    // and a shield star at the edges, and a streak.
+    sprinkle(rng, world, ['shard', 'shard', 'shard', 'meteor'], 11, 80, 400);
     world.falls.push(makeFall(rng, 'comet', 300, 150));
     world.falls.push(makeFall(rng, 'nova', 240, 120));
     world.falls.push(makeFall(rng, 'meteor', 950, 260));
+    world.falls.push(makeFall(rng, 'void', 1120, 300));
+    world.falls.push(makeFall(rng, 'shield', 150, 220));
     const comet = makeFall(rng, 'comet', 648, 520);
     world.falls.push(comet);
     scatterBurst(world, 648, 520, '#FFC94D', 34, 300, 2.4);
@@ -202,19 +237,24 @@ export function stageShot(world, name, seed) {
     world.perfects = 9;
     world.flawless = 1;
     world.constellations = 2;
-    world.hits = 3;
-    world.deathReason = 'taken down by a meteor at wave 5';
+    world.hits = 4;
+    world.voidHits = 1;
+    world.spawned = 98;
+    world.shardCatches = 86; // 12 shards missed — the new stat line shows it
+    world.deathReason = 'taken down by a void shard at wave 10';
     world.catches = 86;
-    world.wave = 5;
+    world.wave = 10;
     world.player.x = 560;
     world.player.hurt = 0.9;
     world.player.tilt = -0.2;
     // The field stays lively behind the final score: shards and a comet
-    // still falling, a heart, a meteor, ground bursts, and a streak.
-    sprinkle(rng, world, ['shard', 'shard', 'comet'], 7, 100, 380);
+    // still falling, a heart, a meteor, a void shard and a shield star,
+    // ground bursts, and a streak.
+    sprinkle(rng, world, ['shard', 'shard', 'comet', 'nova', 'void', 'shield'], 10, 100, 380);
     world.falls.push(makeFall(rng, 'comet', 950, 180));
     world.falls.push(makeFall(rng, 'heart', 300, 250));
     world.falls.push(makeFall(rng, 'meteor', 900, 300));
+    world.falls.push(makeFall(rng, 'void', 1100, 200));
     scatterBurst(world, 700, VIEW.groundY - 10, '#FFC94D', 20, 300);
     scatterBurst(world, 700, VIEW.groundY - 10, '#FFD166', 10, 200);
     world.shooters.push(makeShooter(1000, 80, -420, 240));
