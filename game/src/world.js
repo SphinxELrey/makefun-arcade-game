@@ -14,6 +14,11 @@ export function createWorld(seed = 20261201) {
     bestCombo: 0, // the best combo of this run, shown on the game-over screen
     catches: 0,
     novas: 0, // nova shards caught this run
+    grazes: 0, // meteors that threaded past the sailor without touching
+    perfects: 0, // perfect edge catches this run
+    perfectStreak: 0, // perfect catches in a row, for the FLAWLESS bonus
+    flawless: 0, // FLAWLESS bonuses earned this run
+    hits: 0, // meteors that landed on the sailor this run
     wave: 1,
     deathReason: null, // why the run ended, in plain words, for the game-over screen
     hitStop: 0, // seconds left of the freeze-frame after a meteor hit
@@ -83,6 +88,11 @@ export function startRun(world) {
   world.bestCombo = 0;
   world.catches = 0;
   world.novas = 0;
+  world.grazes = 0;
+  world.perfects = 0;
+  world.perfectStreak = 0;
+  world.flawless = 0;
+  world.hits = 0;
   world.wave = 1;
   world.deathReason = null;
   world.hitStop = 0;
@@ -183,6 +193,26 @@ function catchFall(world, fall, index) {
   // A catch at the net's very edge is a perfect catch: it pays half again.
   const edge = Math.abs((fall.x + Math.sin(fall.wobble) * swayOf(fall)) - world.player.x) / PLAYER.netHalfWidth;
   const perfect = (fall.kind === 'shard' || fall.kind === 'comet') && edge >= SCORE.perfectEdge;
+  // The perfect streak: three perfect edge catches in a row pay FLAWLESS.
+  // A catch that is not perfect breaks the streak; a nova or a heart
+  // leaves it alone — the streak is only about edge catches.
+  if (fall.kind === 'shard' || fall.kind === 'comet') {
+    if (perfect) {
+      world.perfects += 1;
+      world.perfectStreak += 1;
+      if (world.perfectStreak >= SCORE.flawlessStreak) {
+        world.perfectStreak = 0;
+        world.flawless += 1;
+        const bonus = SCORE.flawlessBonus * mult;
+        world.score += bonus;
+        burst(world, fall.x, fall.y, COLORS.gold, 18, 240, 0.8);
+        popup(world, fall.x, fall.y - 44, `FLAWLESS +${bonus}`, COLORS.gold);
+        world.events.push({ type: 'flawless' });
+      }
+    } else {
+      world.perfectStreak = 0;
+    }
+  }
   if (fall.kind === 'nova') {
     world.novas += 1;
     const pts = SCORE.nova * mult;
@@ -221,8 +251,10 @@ function catchFall(world, fall, index) {
 function hitByMeteor(world, fall, index) {
   world.falls.splice(index, 1);
   world.lives -= 1;
+  world.hits += 1;
   world.combo = 0;
   world.comboGrace = 0;
+  world.perfectStreak = 0; // a hit ends the perfect streak too
   world.shake = 14;
   world.flash = 0.5;
   world.player.hurt = 0.9;
@@ -231,6 +263,7 @@ function hitByMeteor(world, fall, index) {
   burst(world, fall.x, fall.y, COLORS.meteor, 24, 320, 0.9);
   burst(world, fall.x, fall.y, COLORS.meteorCrack, 10, 200, 0.7);
   popup(world, world.player.x, PLAYER.netTop - 30, 'OUCH!', COLORS.danger);
+  popup(world, 90, 100, '−1 LIFE', COLORS.danger); // the cost, right under the hearts
   world.events.push({ type: 'hit' });
   if (world.lives <= 0) {
     world.lives = 0;
@@ -357,6 +390,18 @@ export function updateWorld(world, input, dt) {
         hitByMeteor(world, f, i);
         continue;
       }
+      // A graze: the meteor threads the body band close by without
+      // touching — close enough to feel, far enough to live. It pays once
+      // per meteor, never while the post-hit invulnerability is running.
+      if (!f.grazed && world.invuln <= 0 && Math.abs(fx - world.player.x) < SCORE.grazeBand) {
+        f.grazed = true;
+        world.grazes += 1;
+        const pts = SCORE.graze * multiplier(world);
+        world.score += pts;
+        burst(world, fx, f.y, COLORS.gold, 10, 160, 0.5);
+        popup(world, fx, f.y - 26, `GRAZE +${pts}`, COLORS.gold);
+        world.events.push({ type: 'graze' });
+      }
     }
     // Anything that reaches the ground is gone.
     if (f.y > VIEW.groundY + 24) {
@@ -367,6 +412,7 @@ export function updateWorld(world, input, dt) {
             if (world.combo >= 5) popup(world, fx, VIEW.groundY - 30, 'COMBO LOST', COLORS.textDim);
             world.combo = 0;
             world.comboGrace = 0;
+            world.perfectStreak = 0; // the streak goes with the combo
             world.events.push({ type: 'miss' });
           } else {
             // First miss: the combo gets a grace window — catch again in

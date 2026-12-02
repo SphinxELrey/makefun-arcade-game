@@ -56,6 +56,10 @@ export const SCORE = {
   nova: 100, // a nova shard pays this, times the combo multiplier
   perfectBonus: 0.5, // a catch at the net's very edge pays +50%
   perfectEdge: 0.7, // a catch counts as perfect past this share of the net's half-width
+  graze: 25, // a meteor that threads past the sailor without touching pays this, times the combo multiplier
+  grazeBand: 110, // a meteor passing within this far of the sailor's centre counts as a graze
+  flawlessBonus: 150, // three perfect catches in a row pay this, times the combo multiplier
+  flawlessStreak: 3, // perfect catches in a row for the FLAWLESS bonus
   comboStep: 5, // every 5 catches the multiplier grows by one
   comboMax: 5, // the multiplier never passes x5
   catchesPerWave: 20, // catches needed to climb one wave

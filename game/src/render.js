@@ -1220,7 +1220,7 @@ function drawTitle(ctx, world) {
   const px = 340;
   const py = 374;
   const pw = 600;
-  const ph = 126;
+  const ph = 140;
   const panelGrad = ctx.createLinearGradient(0, py, 0, py + ph);
   panelGrad.addColorStop(0, 'rgba(20, 16, 46, 0.75)');
   panelGrad.addColorStop(1, 'rgba(16, 11, 38, 0.60)');
@@ -1266,7 +1266,8 @@ function drawTitle(ctx, world) {
   row(680, 442, 'Heart — catch it · +1 life');
   ctx.fillStyle = COLORS.gold;
   ctx.font = `bold 15px ${FONT_STACK}`;
-  ctx.fillText("Catch at the net's edge: PERFECT +50% · Golden nova shard: 100×", VIEW.width / 2, 482);
+  ctx.fillText("Catch at the net's edge: PERFECT +50% · Golden nova shard: 100×", VIEW.width / 2, 478);
+  ctx.fillText('Skim a meteor up close: GRAZE +25 × combo · Three PERFECTs in a row: FLAWLESS +150', VIEW.width / 2, 500);
 
   ctx.fillStyle = COLORS.shard;
   ctx.font = `bold 26px ${FONT_STACK}`;
@@ -1353,15 +1354,18 @@ function drawGameOver(ctx, world) {
   ctx.fillStyle = COLORS.gold;
   starPath(ctx, 640, 396, 8, 0.3);
   ctx.fill();
-  // Full run stats: wave, stars, best combo, nova shards — and the reason
-  // the run ended, so every death has a clear cause on the screen.
+  // Full run stats: wave, stars, meteor hits — and the best combo, nova
+  // shards, grazes and perfects — and the reason the run ended, so every
+  // death has a clear cause on the screen.
   ctx.fillStyle = COLORS.text;
   ctx.font = `24px ${FONT_STACK}`;
-  ctx.fillText(`Wave ${world.wave}  ·  ${world.catches} stars caught`, VIEW.width / 2, 424);
-  const comboLine = world.novas > 0
-    ? `Best combo  ${world.bestCombo}  ·  Nova shards  ${world.novas}`
-    : `Best combo  ${world.bestCombo}`;
-  ctx.fillText(comboLine, VIEW.width / 2, 456);
+  const hitLine = world.hits > 0 ? `  ·  ${world.hits} meteor hit${world.hits > 1 ? 's' : ''}` : '';
+  ctx.fillText(`Wave ${world.wave}  ·  ${world.catches} stars caught${hitLine}`, VIEW.width / 2, 424);
+  const comboParts = [`Best combo  ${world.bestCombo}`];
+  if (world.novas > 0) comboParts.push(`Nova shards  ${world.novas}`);
+  if (world.grazes > 0) comboParts.push(`Grazes  ${world.grazes}`);
+  if (world.perfects > 0) comboParts.push(`Perfects  ${world.perfects}`);
+  ctx.fillText(comboParts.join('  ·  '), VIEW.width / 2, 456);
   if (world.deathReason) {
     ctx.fillStyle = COLORS.textDim;
     ctx.font = `20px ${FONT_STACK}`;

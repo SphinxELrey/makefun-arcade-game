@@ -124,6 +124,19 @@ export function createSound() {
       tone(1568, 0.1, 'sine', 0.5);
       tone(2093, 0.18, 'sine', 0.4, 0.06);
     },
+    // A graze: a quick bright whoosh-ping — the near miss, rewarded.
+    graze() {
+      if (!ensure()) return;
+      tone(1174.66, 0.09, 'sine', 0.45, 0, 1760);
+      tone(2093, 0.12, 'sine', 0.3, 0.05);
+    },
+    // A FLAWLESS streak: three perfects in a row, a little golden fanfare.
+    flawless() {
+      if (!ensure()) return;
+      tone(1568, 0.1, 'sine', 0.5);
+      tone(2093, 0.1, 'sine', 0.5, 0.08);
+      tone(2637, 0.22, 'sine', 0.5, 0.16);
+    },
     // A nova shard: a sparkling four-note climb.
     nova() {
       if (!ensure()) return;

@@ -94,6 +94,8 @@ function playEventSounds() {
       if (e.perfect) sound.perfect();
       else sound.comet();
     } else if (e.type === 'nova') sound.nova();
+    else if (e.type === 'graze') sound.graze();
+    else if (e.type === 'flawless') sound.flawless();
     else if (e.type === 'hit') sound.hit();
     else if (e.type === 'heart') sound.heart();
     else if (e.type === 'wave') sound.waveUp();

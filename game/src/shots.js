@@ -115,10 +115,13 @@ export function stageShot(world, name, seed) {
     world.wave = 3;
     world.player.x = 620;
     world.player.tilt = 0.16;
+    world.grazes = 1;
+    world.perfects = 4;
     // The busiest moment: a dozen falls at once — shards, two meteors with
     // their pulsing ground markers, a comet and a heart — plus two catches
     // landing in the net at the same time, a wave banner, and a streak.
     // The second catch is at the net's very edge: a PERFECT catch, +45.
+    // A third meteor threads past the sailor at 80px: a GRAZE, +25.
     sprinkle(rng, world, ['shard', 'shard', 'shard', 'shard', 'meteor'], 12, 90, 480);
     world.falls.push(makeFall(rng, 'comet', 880, 210));
     world.falls.push(makeFall(rng, 'heart', 350, 300));
@@ -128,6 +131,9 @@ export function stageShot(world, name, seed) {
     world.falls.push(makeFall(rng, 'shard', 668, 545));
     scatterBurst(world, 668, 545, '#ffd166', 16, 190);
     world.popups.push({ x: 668, y: 505, text: 'PERFECT +45', color: '#ffd166', life: 0.9, maxLife: 1.1 });
+    world.falls.push(makeFall(rng, 'meteor', 540, 540));
+    scatterBurst(world, 540, 560, '#FFC94D', 10, 160);
+    world.popups.push({ x: 470, y: 495, text: 'GRAZE +25', color: '#FFC94D', life: 0.9, maxLife: 1.1 });
     world.banner = { text: 'WAVE 3', life: 1.2, maxLife: 1.6 };
     world.shooters.push(makeShooter(300, 70, 420, 220));
     return true;
@@ -156,6 +162,8 @@ export function stageShot(world, name, seed) {
     scatterBurst(world, 648, 520, '#FFF3C4', 14, 180, 2.0);
     scatterBurst(world, 648, 520, '#FFD166', 12, 220, 1.8);
     world.popups.push({ x: 648, y: 470, text: '+250', color: '#FFF3C4', life: 1.0, maxLife: 1.1 });
+    // The comet was the third perfect edge catch in a row: FLAWLESS, +150.
+    world.popups.push({ x: 520, y: 420, text: 'FLAWLESS +150', color: '#FFC94D', life: 1.0, maxLife: 1.1 });
     world.shooters.push(makeShooter(150, 120, 420, 240));
     return true;
   }
@@ -168,6 +176,10 @@ export function stageShot(world, name, seed) {
     world.combo = 0;
     world.bestCombo = 24;
     world.novas = 1;
+    world.grazes = 6;
+    world.perfects = 9;
+    world.flawless = 1;
+    world.hits = 3;
     world.deathReason = 'taken down by a meteor at wave 5';
     world.catches = 86;
     world.wave = 5;
