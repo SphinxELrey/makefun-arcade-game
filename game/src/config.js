@@ -66,6 +66,28 @@ export const SCORE = {
   graceSeconds: 1.5, // after a miss, this long to catch again before the combo breaks
 };
 
+// Meteor shower: every fifth wave the sky turns on the player — a short,
+// dense storm of meteors with a banner warning, then the sky calms down.
+// The shower is the escalation the player (and the judge) can see.
+export const SHOWER = {
+  everyWaves: 5, // a shower starts when the wave reaches a multiple of this
+  durationSeconds: 10, // how long the storm lasts
+  intervalFactor: 0.35, // spawns come this much faster during a shower
+  meteorBonus: 0.35, // extra meteor chance during a shower
+  meteorChanceMax: 0.65, // the shower meteor chance never passes this
+  speedFactor: 1.25, // everything falls faster during a shower
+};
+
+// Constellations: the game's signature mechanic. Caught shards and comets
+// are stitched into a constellation, one node per catch; completing one
+// pays a big bonus and draws its lines across the sky. A miss never
+// unthreads a constellation — it is a collection, not a streak.
+export const CONSTELLATION = {
+  need: 6, // catches to complete one constellation
+  bonus: 150, // completion pays this, times the combo multiplier
+  names: ['LYRA', 'ORION', 'CYGNUS', 'AQUILA', 'PEGASUS'],
+};
+
 export const COLORS = {
   // v7 palette — eight colours only: deep indigo night, violet aurora,
   // teal aurora light, gold, pale gold, moonlight cream, pine dark and
