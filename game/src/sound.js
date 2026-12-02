@@ -145,6 +145,22 @@ export function createSound() {
       tone(1568, 0.12, 'sine', 0.5, 0.14);
       tone(2093, 0.26, 'sine', 0.5, 0.21);
     },
+    // A meteor shower: a low warning call, two falling notes.
+    shower() {
+      if (!ensure()) return;
+      tone(220, 0.2, 'triangle', 0.5);
+      tone(164.81, 0.3, 'triangle', 0.5, 0.18);
+      burst(0.3, 0.25, 1200);
+    },
+    // A constellation completes: a bright four-note climb, higher than
+    // the nova so the payoff sounds like the biggest one.
+    constellation() {
+      if (!ensure()) return;
+      tone(783.99, 0.12, 'triangle', 0.5);
+      tone(987.77, 0.12, 'triangle', 0.5, 0.07);
+      tone(1174.66, 0.12, 'triangle', 0.5, 0.14);
+      tone(1568, 0.28, 'triangle', 0.5, 0.21);
+    },
     // A meteor hit: a low thud plus a short noise burst.
     hit() {
       if (!ensure()) return;
