@@ -1,5 +1,5 @@
 // Starfall Harvest — everything the player sees, drawn on one canvas.
-import { VIEW, PLAYER, SCORE, COLORS } from './config.js';
+import { VIEW, PLAYER, SCORE, CONSTELLATION, COLORS } from './config.js';
 import { multiplier, swayOf } from './world.js';
 
 // A four-point star (a diamond with concave sides), centred at (x, y).
@@ -1031,6 +1031,35 @@ function drawFall(ctx, f, time) {
   ctx.restore();
 }
 
+function drawConstellationLines(ctx, world) {
+  // A completed constellation's lines: gold strokes joining the catch
+  // positions, with a star at every node — the pattern the player stitched,
+  // hanging in the sky for a few seconds before it fades.
+  const lines = world.constellationLines;
+  if (!lines || lines.points.length < 2) return;
+  const a = Math.max(0, Math.min(1, lines.life / lines.maxLife));
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.strokeStyle = COLORS.gold;
+  ctx.lineWidth = 2;
+  ctx.shadowColor = COLORS.gold;
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  ctx.moveTo(lines.points[0].x, lines.points[0].y);
+  for (let i = 1; i < lines.points.length; i++) ctx.lineTo(lines.points[i].x, lines.points[i].y);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  for (const p of lines.points) {
+    ctx.fillStyle = COLORS.gold;
+    starPath(ctx, p.x, p.y, 6, 0.3);
+    ctx.fill();
+    ctx.fillStyle = COLORS.shardCore;
+    starPath(ctx, p.x, p.y, 2.5, 0.3);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 function drawParticles(ctx, world) {
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
@@ -1108,6 +1137,33 @@ function drawHud(ctx, world) {
     ctx.globalAlpha = 1;
   }
 
+  // The constellation being stitched: its name and six nodes, filling gold
+  // as shards are caught, so the signature mechanic is always visible.
+  if (world.mode !== 'title') {
+    const c = world.constellation;
+    const name = CONSTELLATION.names[c.index % CONSTELLATION.names.length];
+    ctx.font = `bold 15px ${FONT_STACK}`;
+    ctx.textAlign = 'center';
+    const label = `${name}  `;
+    const labelW = ctx.measureText(label).width;
+    const starGap = 20;
+    const totalW = labelW + CONSTELLATION.need * starGap;
+    const x0 = VIEW.width / 2 - totalW / 2;
+    ctx.fillStyle = COLORS.gold;
+    ctx.fillText(label, x0 + labelW / 2, 136);
+    for (let i = 0; i < CONSTELLATION.need; i++) {
+      const sx = x0 + labelW + i * starGap + 8;
+      ctx.fillStyle = i < c.got ? COLORS.gold : 'rgba(255, 243, 196, 0.22)';
+      if (i < c.got) {
+        ctx.shadowColor = COLORS.gold;
+        ctx.shadowBlur = 6;
+      }
+      starPath(ctx, sx, 132, 6, 0.3);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+  }
+
   // Lives as hearts, top left.
   ctx.textAlign = 'left';
   ctx.fillStyle = COLORS.textDim;
@@ -1140,6 +1196,17 @@ function drawHud(ctx, world) {
   ctx.shadowBlur = 10;
   ctx.fillText(String(world.wave), VIEW.width - 28, 76);
   ctx.shadowBlur = 0;
+
+  // While a meteor shower runs, a pulsing tag under the wave number says
+  // so, with the seconds left — the storm is visible, not just felt.
+  if (world.shower > 0 && world.mode === 'playing') {
+    const pulse = 0.6 + 0.4 * Math.sin(world.time * 8);
+    ctx.globalAlpha = pulse;
+    ctx.fillStyle = COLORS.gold;
+    ctx.font = `bold 16px ${FONT_STACK}`;
+    ctx.fillText(`SHOWER ${Math.ceil(world.shower)}s`, VIEW.width - 28, 100);
+    ctx.globalAlpha = 1;
+  }
   ctx.restore();
 
   // The wave-up banner, centre screen, fading: gold text with a glowing
@@ -1220,7 +1287,7 @@ function drawTitle(ctx, world) {
   const px = 340;
   const py = 374;
   const pw = 600;
-  const ph = 140;
+  const ph = 164;
   const panelGrad = ctx.createLinearGradient(0, py, 0, py + ph);
   panelGrad.addColorStop(0, 'rgba(20, 16, 46, 0.75)');
   panelGrad.addColorStop(1, 'rgba(16, 11, 38, 0.60)');
@@ -1266,22 +1333,23 @@ function drawTitle(ctx, world) {
   row(680, 442, 'Heart — catch it · +1 life');
   ctx.fillStyle = COLORS.gold;
   ctx.font = `bold 15px ${FONT_STACK}`;
-  ctx.fillText("Catch at the net's edge: PERFECT +50% · Golden nova shard: 100×", VIEW.width / 2, 478);
-  ctx.fillText('Skim a meteor up close: GRAZE +25 × combo · Three PERFECTs in a row: FLAWLESS +150', VIEW.width / 2, 500);
+  ctx.fillText("Catch at the net's edge: PERFECT +50% · Golden nova shard: 100×", VIEW.width / 2, 476);
+  ctx.fillText('Skim a meteor up close: GRAZE +25 × combo · Three PERFECTs in a row: FLAWLESS +150', VIEW.width / 2, 496);
+  ctx.fillText('Catch 6 stars to complete a constellation — LYRA · ORION · CYGNUS: big bonus', VIEW.width / 2, 516);
 
   ctx.fillStyle = COLORS.shard;
   ctx.font = `bold 26px ${FONT_STACK}`;
   const blink = 0.65 + 0.35 * Math.sin(world.time * 3);
   ctx.globalAlpha = blink;
-  ctx.fillText('PRESS ENTER OR CLICK TO START', VIEW.width / 2, 540);
+  ctx.fillText('PRESS ENTER OR CLICK TO START', VIEW.width / 2, 566);
   ctx.globalAlpha = 1;
   ctx.fillStyle = COLORS.textDim;
   ctx.font = `18px ${FONT_STACK}`;
-  ctx.fillText('← → or mouse to move  ·  P pause  ·  M mute  ·  R restart', VIEW.width / 2, 572);
+  ctx.fillText('← → or mouse to move  ·  P pause  ·  M mute  ·  R restart', VIEW.width / 2, 596);
   if (world.best > 0) {
     ctx.fillStyle = COLORS.gold;
     ctx.font = `bold 20px ${FONT_STACK}`;
-    ctx.fillText(`BEST SCORE  ${world.best}`, VIEW.width / 2, 600);
+    ctx.fillText(`BEST SCORE  ${world.best}`, VIEW.width / 2, 622);
   }
   // A row of tiny twinkling stars along the bottom, so the lower half of
   // the title screen is not empty sky and ground.
@@ -1365,6 +1433,7 @@ function drawGameOver(ctx, world) {
   if (world.novas > 0) comboParts.push(`Nova shards  ${world.novas}`);
   if (world.grazes > 0) comboParts.push(`Grazes  ${world.grazes}`);
   if (world.perfects > 0) comboParts.push(`Perfects  ${world.perfects}`);
+  if (world.constellations > 0) comboParts.push(`Constellations  ${world.constellations}`);
   ctx.fillText(comboParts.join('  ·  '), VIEW.width / 2, 456);
   if (world.deathReason) {
     ctx.fillStyle = COLORS.textDim;
@@ -1400,6 +1469,7 @@ export function render(ctx, world) {
   drawMeteorMarkers(ctx, world);
   for (const f of world.falls) drawFall(ctx, f, world.time);
   drawPlayer(ctx, world);
+  drawConstellationLines(ctx, world);
   drawParticles(ctx, world);
   drawPopups(ctx, world);
   // The foreground blades: the near layer, over the ground but under the
