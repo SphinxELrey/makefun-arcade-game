@@ -31,6 +31,9 @@ export const FALL = {
   meteorMax: 265,
   heart: 125,
   nova: 200, // a nova shard falls at a steady middle speed; its zigzag is the tell
+  voidMin: 170, // a void shard falls at a steady middle speed, like a meteor
+  voidMax: 240,
+  shield: 140, // a shield star drifts down slowly, so the player can reach it
   // each wave multiplies fall speed by this much
   waveSpeed: 1.11,
   // a shard that hits the ground without being caught spends the combo's
@@ -50,6 +53,30 @@ export const SPAWN = {
   novaChance: 0.02, // a rare golden nova shard: the top of the spawn roll
 };
 
+// Void shards: a black orb ringed in violet, from wave 3 — about one spawn
+// in twelve. Catching one costs a life, exactly like a meteor hit; letting
+// one fall past costs nothing. They sit in the middle of the spawn roll,
+// under the nova's top band, so the two never collide.
+export const VOID = {
+  minWave: 3, // void shards only appear from wave 3
+  chance: 0.08, // share of spawns that are void shards, from wave 3
+};
+
+// A golden shield star: the rarest good drop, just under the nova's band.
+// Catching one arms a halo that blocks a single hit, then shatters.
+export const SHIELD = {
+  chance: 0.015, // share of spawns that are shield stars
+};
+
+// Golden hour: every tenth wave the sky pays double for twelve seconds.
+// A tenth wave is a golden wave, not a storm — it takes the banner over
+// the meteor shower.
+export const GOLDEN = {
+  everyWaves: 10, // a golden hour starts when the wave reaches a multiple of this
+  durationSeconds: 12, // how long the double scoring lasts
+  factor: 2, // all shard points are worth this much during golden hour
+};
+
 export const SCORE = {
   shard: 10,
   comet: 50,
@@ -60,6 +87,7 @@ export const SCORE = {
   grazeBand: 110, // a meteor passing within this far of the sailor's centre counts as a graze
   flawlessBonus: 150, // three perfect catches in a row pay this, times the combo multiplier
   flawlessStreak: 3, // perfect catches in a row for the FLAWLESS bonus
+  lifeBonus: 50, // clearing a wave pays this per life still standing
   comboStep: 5, // every 5 catches the multiplier grows by one
   comboMax: 5, // the multiplier never passes x5
   catchesPerWave: 20, // catches needed to climb one wave
@@ -122,6 +150,9 @@ export const COLORS = {
   heartCore: '#FFD166',
   nova: '#FFC94D', // the rare nova shard: gold, brighter than a comet
   novaCore: '#FFF3C4',
+  void: '#4C2A85', // a void shard's cracks: violet, never gold — the tell
+  voidCore: '#100B26', // a void shard's heart: near-black, a hole in the sky
+  voidRim: '#9D8CFF', // a void shard's edge: luminous violet, brighter than the palette's violet so it reads at a glance
   auroraGreen: 'rgba(78, 205, 196, 0.18)', // the aurora ribbon: teal, teal, violet
   auroraTeal: 'rgba(78, 205, 196, 0.13)',
   auroraViolet: 'rgba(76, 42, 133, 0.16)',
